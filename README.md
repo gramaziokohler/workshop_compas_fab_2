@@ -4,7 +4,7 @@
 
 > Robotic fabrication planning with the COMPAS framework and the `compas_fab` package: building robot cells, solving kinematics, and planning motions, in Rhino/Grasshopper and standalone Python.
 
-<!-- 👉 [Slides](https://docs.google.com/presentation/d/REPLACE_ME) -->
+👉 [Slides](https://docs.google.com/presentation/d/1F3YMF7EH0ApyXgOMceAZWVjMwt_qRaTdAO4RSCm2ZIk/edit?slide=id.g40979f2d670_0_22)
 
 ## Installation
 

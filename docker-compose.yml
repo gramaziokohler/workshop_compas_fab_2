@@ -1,0 +1,54 @@
+version: '2'
+services:
+  moveit-ur10e-workshop:
+    image: gramaziokohler/ros-noetic-moveit
+    container_name: moveit-ur10e-workshop
+    environment:
+      - ROS_HOSTNAME=moveit-ur10e-workshop
+      - ROS_MASTER_URI=http://ros-core-workshop:11311
+    depends_on:
+      - ros-core-workshop
+    command:
+      - roslaunch
+      - --wait
+      - ur10e_moveit_config
+      - demo.launch
+      - use_rviz:=false
+
+  ros-core-workshop:
+    image: gramaziokohler/ros-noetic-moveit
+    container_name: ros-core-workshop
+    ports:
+      - "11311:11311"
+    command:
+      - roscore
+
+  ros-bridge-workshop:
+    image: gramaziokohler/ros-noetic-moveit
+    container_name: ros-bridge-workshop
+    environment:
+      - "ROS_HOSTNAME=ros-bridge-workshop"
+      - "ROS_MASTER_URI=http://ros-core-workshop:11311"
+    ports:
+      - "9090:9090"
+    depends_on:
+      - ros-core-workshop
+    command:
+      - roslaunch
+      - --wait
+      - rosbridge_server
+      - rosbridge_websocket.launch
+
+  ros-fileserver-workshop:
+    image: gramaziokohler/ros-noetic-moveit
+    container_name: ros-fileserver-workshop
+    environment:
+      - ROS_HOSTNAME=ros-fileserver-workshop
+      - ROS_MASTER_URI=http://ros-core-workshop:11311
+    depends_on:
+      - ros-core-workshop
+    command:
+      - roslaunch
+      - --wait
+      - file_server
+      - file_server.launch

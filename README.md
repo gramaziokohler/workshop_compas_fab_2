@@ -4,7 +4,7 @@
 
 > Robotic fabrication planning with the COMPAS framework and the `compas_fab` package: building robot cells, solving kinematics, and planning motions, in Rhino/Grasshopper and standalone Python.
 
-👉 [Slides](https://docs.google.com/presentation/d/1F3YMF7EH0ApyXgOMceAZWVjMwt_qRaTdAO4RSCm2ZIk/edit?slide=id.g40979f2d670_0_22)
+👉 [Slides](./slides.pdf) · [Written guide](./GUIDE.md)
 
 ## Installation
 
@@ -83,7 +83,7 @@ Some examples require a planning backend. `compas_fab` supports several:
 
 - **Analytical**: closed-form inverse kinematics, runs in-process, no setup.
 - **PyBullet**: in-process collision checking and motion planning.
-- **ROS / MoveIt**: full motion planning over a ROS bridge (see the COMPAS FAB docs for a Docker-based setup).
+- **ROS / MoveIt**: full motion planning over a ROS bridge. A ready-to-use [`docker-compose.yml`](./docker-compose.yml) is included to spin up ROS + MoveIt (see the COMPAS FAB docs for details).
 
 The first examples run without any backend; later ones note which backend they need.
 

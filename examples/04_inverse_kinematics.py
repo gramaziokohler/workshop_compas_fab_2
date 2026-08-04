@@ -1,7 +1,8 @@
 """Inverse kinematics with the analytical planner (no backend required).
 
 Given a target frame in the world, find joint configurations that place
-the robot's flange there. The UR5 has up to eight closed-form solutions;
+the robot's end effector link (``tool0``) there. The UR5 has up to eight
+closed-form solutions;
 some may be in self-collision (not checked by the analytical solver).
 """
 
@@ -19,7 +20,7 @@ robot_cell, robot_cell_state = RobotCellLibrary.ur5(load_geometry=False)
 planner = AnalyticalKinematicsPlanner(UR5Kinematics())
 planner.set_robot_cell(robot_cell)
 
-# Define the target frame the robot flange should reach.
+# Define the target frame the robot's tool0 link should reach.
 frame_WCF = Frame((0.381, 0.093, 0.382), (0.371, -0.292, -0.882), (0.113, 0.956, -0.269))
 target = FrameTarget(frame_WCF, TargetMode.ROBOT)
 

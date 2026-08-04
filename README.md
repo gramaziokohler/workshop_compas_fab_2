@@ -99,7 +99,7 @@ example notes which backend it needs.
 |---|---------|---------------|---------|
 | 01 | [`01_hello_world.py`](./examples/01_hello_world.py) | Verify the install; print the COMPAS and COMPAS FAB versions. | none |
 | 02 | [`02_robot_cell.py`](./examples/02_robot_cell.py) | Load a UR5 robot cell from the library and inspect its model, tools, joints, and default state. | none |
-| 03 | [`03_forward_kinematics.py`](./examples/03_forward_kinematics.py) | Forward kinematics: joint values → flange frame, with the closed-form solver. | Analytical |
+| 03 | [`03_forward_kinematics.py`](./examples/03_forward_kinematics.py) | Forward kinematics: joint values → `tool0` frame, with the closed-form solver. | Analytical |
 | 04 | [`04_inverse_kinematics.py`](./examples/04_inverse_kinematics.py) | Inverse kinematics: a target frame → all closed-form solutions. | Analytical |
 | 05 | [`05_collision_aware_ik.py`](./examples/05_collision_aware_ik.py) | Collision-aware IK that avoids a floor obstacle, then verifies the result with FK. | PyBullet |
 

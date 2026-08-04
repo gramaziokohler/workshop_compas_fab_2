@@ -1,7 +1,8 @@
 """Forward kinematics with the analytical planner (no backend required).
 
-Given a set of joint values, compute where the robot's flange ends up in
-the world coordinate frame, using the closed-form UR5 solver.
+Given a set of joint values, compute where the robot's end effector link
+(``tool0``) ends up in the world coordinate frame, using the closed-form
+UR5 solver.
 """
 
 from compas_robots import Configuration
@@ -22,8 +23,9 @@ planner.set_robot_cell(robot_cell)
 configuration = Configuration.from_revolute_values([0.0, 4.8, 1.5, 1.1, 1.9, 3.1])
 robot_cell_state.robot_configuration = configuration
 
-# Solve forward kinematics for the robot flange.
+# Solve forward kinematics for the end effector link. TargetMode.ROBOT means
+# the frame is reported at the planner coordinate frame (PCF), i.e. `tool0`.
 frame_WCF = planner.forward_kinematics(robot_cell_state, TargetMode.ROBOT)
 
-print("Robot flange frame in the world coordinate system:")
+print("Robot tool0 frame in the world coordinate system:")
 print(frame_WCF)

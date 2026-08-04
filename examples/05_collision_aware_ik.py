@@ -30,7 +30,7 @@ with PyBulletClient("gui") as client:
     planner = PyBulletPlanner(client)
     planner.set_robot_cell(robot_cell)
 
-    # The target frame the robot flange should reach, in the world frame.
+    # The target frame the robot's tool0 link should reach, in the world frame.
     frame_WCF = Frame([0.3, 0.1, 0.5], [1, 0, 0], [0, 1, 0])
     target = FrameTarget(frame_WCF, TargetMode.ROBOT)
 

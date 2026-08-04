@@ -252,7 +252,7 @@ You can mutate state freely between planning calls -attach a tool, change the co
 
 A `Target` specifies a single goal pose. The variants of targets you will use most:
 
-- **`FrameTarget`**: a full Cartesian pose for the tool or robot flange. The simplest and most common.
+- **`FrameTarget`**: a full Cartesian pose for the tool or the robot's end effector link. The simplest and most common.
 - **`PointAxisTarget`**: a point plus an axis, leaving the rotation *around* that axis free. Ideal for drilling, milling, or 3D printing, where you do not care how the tool is spun about its own axis.
 - **`ConfigurationTarget`**: joint values directly, for when you already know the configuration you want to reach.
 - **`ConstraintSetTarget`**: region- or constraint-based targets.
@@ -261,10 +261,10 @@ A `Waypoints` is a sequence of targets to follow for Cartesian motion — `Frame
 
 ### Target modes: where is "here" measured?
 
-A target says "go here," but *here* relative to what: the robot's flange, the tip of the attached tool, or the workpiece the tool is holding? `TargetMode` makes this explicit, and it connects to the standard coordinate-frame hierarchy (World → Robot → Tool0 → Tool → Object):
+A target says "go here," but *here* relative to what: the robot's end effector link, the tip of the attached tool, or the workpiece the tool is holding? `TargetMode` makes this explicit, and it connects to the standard coordinate-frame hierarchy (World → Robot → Tool0 → Tool → Object):
 
 - **`TargetMode.ROBOT`**: the target is at the robot's planner coordinate frame (PCF), typically the `tool0` link.
-- **`TargetMode.TOOL`**: the target is the tool's coordinate frame (TCF); the planner works out the corresponding flange pose.
+- **`TargetMode.TOOL`**: the target is the tool's coordinate frame (TCF); the planner works out the corresponding PCF pose. The tool is aligned so that its working direction — the z-axis of its TCF — runs along the target's z-axis.
 - **`TargetMode.WORKPIECE`**: the target is on the attached workpiece; the planner accounts for both the tool and the workpiece grasp frame.
 
 ```python
@@ -309,7 +309,7 @@ A robot is posed by its **`Configuration`**: a list of joint values. For a typic
 
 ### Forward kinematics
 
-Forward kinematics (FK) is the easy direction: given a configuration, where does the flange (or any other link) end up in the world? It is a deterministic stack of transformations and is fast to solve for serial manipulators.
+Forward kinematics (FK) is the easy direction: given a configuration, where does the end effector link (or any other link) end up in the world? It is a deterministic stack of transformations and is fast to solve for serial manipulators.
 
 ```python
 from compas_robots import Configuration
@@ -327,14 +327,14 @@ configuration = Configuration.from_revolute_values([0.0, 4.8, 1.5, 1.1, 1.9, 3.1
 robot_cell_state.robot_configuration = configuration
 
 frame_WCF = planner.forward_kinematics(robot_cell_state, TargetMode.ROBOT)
-print(frame_WCF)  # the flange frame in the world coordinate system
+print(frame_WCF)  # the tool0 frame in the world coordinate system
 ```
 
 FK is a translation from joint space (configuration) to cartesian space (a frame).
 
 ### Inverse kinematics
 
-Inverse kinematics (IK) is the other direction and the harder one: given a target frame, what joint values place the flange there? There is no single function that works for all robots — the computation depends on the kinematic structure. There is also no unique solution, each target frame can be reached by multiple joint configurations. COMPAS FAB provides access to solvers for most kinematic structures. When it comes to choosing a solver, there are two fundamentally different approaches:
+Inverse kinematics (IK) is the other direction and the harder one: given a target frame, what joint values place the end effector link there? There is no single function that works for all robots: the computation depends on the kinematic structure. There is also no unique solution, each target frame can be reached by multiple joint configurations. COMPAS FAB provides access to solvers for most kinematic structures. When it comes to choosing a solver, there are two fundamentally different approaches:
 
 **Analytical (closed-form).**
 - *Pros:* very fast; deterministic; needs no initial guess; computes **all** solutions for a request and can prove when **none** exists.
@@ -371,9 +371,16 @@ The single most important takeaway from this chapter: **the building blocks are 
 
 If you are defining an analytical solver yourself, the in-memory solvers use one of two parameter conventions: **DH parameters** (a compact description of the kinematic structure) or, for ABB-style robots, **pivot-point parameters**. With those you can define any robot and any solver for these cases.
 
-### A known annoyance: the tool0 x-axis
+### A known annoyance: `flange` vs. `tool0`
 
-A wrinkle worth flagging, because it confuses everyone. In some bundled URDFs, the flange's x-axis points "outward" rather than the z-axis, which feels wrong to many people. This convention comes from ROS Industrial and the way `tool0` is defined, not from COMPAS — the COMPAS team deliberately left the model as ROS ships it so that planning is consistent with the wider ROS ecosystem. COMPAS FAB provides a way to work around this issue: you can define the attachment frame of a tool to compensate for the orientation. (Note also: the analytical DH-based solver and a PyBullet/ROS solver may report different flange orientations for the same robot, precisely because the DH description does not carry that final ROS-Industrial correction. Working in the tool frame sidesteps the discrepancy.)
+A wrinkle worth flagging, because it confuses everyone. A ROS-Industrial robot description ends in *two* coincident links: `flange`, whose **x**-axis points away from the arm, and `tool0`, whose **z**-axis does. They sit at the same point and differ by a fixed rotation. The UR5 in the library has both, and you can see the rotation in its URDF as the origin of the `flange-tool0` joint.
+
+COMPAS FAB plans at `tool0`: it is the end effector link of the planning groups in `RobotCellLibrary`, and it is the frame `TargetMode.ROBOT` refers to. So the axis pointing out of the robot is z — the same convention you would want for a tool. The x-outward convention belongs to `flange`, and the COMPAS team deliberately left the models as ROS ships them so that planning stays consistent with the wider ROS ecosystem.
+
+Two long-standing sources of confusion around this were fixed in **COMPAS FAB 2.1**, and are worth knowing about if you are reading older code or still on 2.0.x:
+
+- **Tool mounting.** The tools in `ToolLibrary` used to be modelled along their own x-axis, so attaching one to a z-outward `tool0` needed a compensating rotation, passed as the `attachment_frame` of the tool state: each of the library's own cells carried one. Since 2.1 those tools mount along **+z** and attach with an identity frame. If you carry a compensating rotation from an older definition, take it out; it now rotates the tool twice, silently. Same story for `TargetMode.TOOL` targets: the tool's TCF now states the working direction with its z-axis, where its x-axis used to, so a tool-mode target authored against 2.0.x points the tool sideways under 2.1.
+- **Analytical vs. numerical solvers.** They used to report different flange orientations for the same robot. The DH chain of the analytical UR solvers ends at `flange`, the model ends at `tool0`, and the rotation between them (the solver's `flange_frame`) was documented but never actually applied, so the analytical planner was a fixed rotation out from the robot model, from PyBullet, and from MoveIt. Since 2.1 it is applied: analytical FK agrees with the model to 1e-10, and the same target frame means the same thing to every backend.
 
 > ROS-Industrial proposed a standarized set of coordinate frames for industrial robots in [REP-199](https://gavanderhoorn.github.io/rep/rep-0199.html). While the REP is not formally adopted, it is widely used in ROS and MoveIt. In this document, `tool0`is defined as exactly as "match exactly an all-zeros TCP as defined by the robot controller". Some robots define a `flange` link, which is theoretically the frame that should be used to attach end-effector models to the main kinematic chain of a ROS robot model.
 
@@ -556,7 +563,7 @@ The repository's `examples/` folder is a deliberate ramp: standalone Python firs
 |---|---|---|---|
 | 01 | `01_hello_world.py` | Verify the install; print COMPAS and COMPAS FAB versions. | none |
 | 02 | `02_robot_cell.py` | Load a UR5 cell from the library; inspect model, tools, joints, default state. | none |
-| 03 | `03_forward_kinematics.py` | FK: joint values → flange frame, closed-form. | Analytical |
+| 03 | `03_forward_kinematics.py` | FK: joint values → `tool0` frame, closed-form. | Analytical |
 | 04 | `04_inverse_kinematics.py` | IK: a target frame → all closed-form solutions. | Analytical |
 | 05 | `05_collision_aware_ik.py` | Collision-aware IK avoiding a floor, verified with FK. | PyBullet |
 

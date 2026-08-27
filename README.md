@@ -77,11 +77,26 @@ uv pip install pybullet
 CFLAGS="-fno-define-target-os-macros" uv pip install pybullet
 ```
 
+#### PyRoKI (optional, unreleased)
+
+Example [`05b_pyroki_collision_aware_ik.py`](./examples/05b_pyroki_collision_aware_ik.py)
+uses the new differentiable PyRoKI backend. Until the COMPAS FAB integration
+is released, install the exact development revision used here from GitHub:
+
+```bash
+uv pip install "compas_fab[pyroki] @ git+https://github.com/compas-dev/compas_fab.git@4ab25f93f3f967869ecb17b3113950f7f81a7ff1"
+```
+
+PyRoKI requires Python 3.10 or newer; this workshop uses Python 3.12. Its first
+IK query compiles the JAX problem, while later warm-start queries with the same
+planner and cell are much faster.
+
 ## Backends
 
 Some examples require a planning backend. `compas_fab` supports several:
 
 - **Analytical**: closed-form inverse kinematics, runs in-process, no setup.
+- **PyRoKI**: differentiable numerical IK with collision avoidance and fast warm starts, running in-process.
 - **PyBullet**: in-process collision checking and motion planning.
 - **ROS / MoveIt**: full motion planning over a ROS bridge. A ready-to-use [`docker-compose.yml`](./docker-compose.yml) is included to spin up ROS + MoveIt (see the COMPAS FAB docs for details).
 
@@ -102,6 +117,7 @@ example notes which backend it needs.
 | 03 | [`03_forward_kinematics.py`](./examples/03_forward_kinematics.py) | Forward kinematics: joint values → `tool0` frame, with the closed-form solver. | Analytical |
 | 04 | [`04_inverse_kinematics.py`](./examples/04_inverse_kinematics.py) | Inverse kinematics: a target frame → all closed-form solutions. | Analytical |
 | 05 | [`05_collision_aware_ik.py`](./examples/05_collision_aware_ik.py) | Collision-aware IK that avoids a floor obstacle, then verifies the result with FK. | PyBullet |
+| 05b | [`05b_pyroki_collision_aware_ik.py`](./examples/05b_pyroki_collision_aware_ik.py) | Differentiable IK moves a redundant Panda arm out of collision while preserving its end-effector pose. | PyRoKI |
 
 ### Grasshopper
 

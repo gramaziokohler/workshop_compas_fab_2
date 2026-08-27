@@ -1,6 +1,6 @@
 # Robotic Fabrication Planning with COMPAS FAB 2.0
 
-*A workshop companion — from the COMPAS framework to collision-free motion planning across five backends.*
+*A workshop companion — from the COMPAS framework to collision-free motion planning across six backend configurations.*
 
 Based on the COMPAS FAB 2.0 launch workshop (18 June 2026), organized within the EIC Pathfinder challenge on digital fabrication, computational design, and robotic construction. Instructor: Gonzalo Casas, Gramazio Kohler Research, ETH Zurich.
 
@@ -173,6 +173,26 @@ CFLAGS="-fno-define-target-os-macros" uv pip install pybullet
 On **Windows**, you may need the Microsoft Visual C++ redistributable / build tools — specifically the "Desktop development with C++" workload. It is a large, one-off install (it is just a compiler, and it helps other tools too), but if you would rather not, leave PyBullet aside: it is genuinely optional, and the analytical backend needs none of this.
 
 Inside Rhino/Grasshopper, example `11_install_optionals.ghx` attempts the PyBullet install for you, with the platform-specific flags baked in. Installing PyBullet *outside* Rhino is considerably less painful than inside it, so prefer the standalone route when you can.
+
+### PyRoKI (optional, unreleased backend)
+
+PyRoKI provides differentiable numerical IK on JAX. It works with arbitrary
+COMPAS robot models, redundant arms and external axes, and includes
+collision-aware IK without ROS or a separate service. The first query compiles
+the optimization problem; keeping the planner alive and feeding each result
+back as the next start state makes subsequent warm-start solves inexpensive.
+
+The integration is not released yet. For a reproducible workshop environment,
+install the exact COMPAS FAB revision used to prepare this example:
+
+```bash
+uv pip install "compas_fab[pyroki] @ git+https://github.com/compas-dev/compas_fab.git@4ab25f93f3f967869ecb17b3113950f7f81a7ff1"
+```
+
+This installs PyRoKI from the upstream commit pinned by COMPAS FAB. Python 3.10
+or newer is required; the workshop environment uses Python 3.12. Once the
+backend ships in a COMPAS FAB release, the normal install becomes
+`uv pip install "compas_fab[pyroki]"`.
 
 ### Troubleshooting notes from the session
 
@@ -390,13 +410,14 @@ Two long-standing sources of confusion around this were fixed in **COMPAS FAB 2.
 
 ## Chapter 6 — Choosing a backend
 
-Once you prepare your robot cell, you need to select a planner backend and the rest of your code stays the same. COMPAS FAB 2.0 supports five backends, each with different capabilities and trade-offs. Swapping the analytical planner for PyBullet, or PyBullet for ROS/MoveIt, is a matter of changing one object and re-wiring the planner input.
+Once you prepare your robot cell, you need to select a planner backend and the rest of your code stays the same. The development version covered by this update supports six backend configurations, each with different capabilities and trade-offs. Swapping the analytical planner for PyRoKI or PyBullet, or PyBullet for ROS/MoveIt, is a matter of changing one object and re-wiring the planner input.
 
-The five backends form a spectrum, and the right choice is a trade-off between *quick and easy with a minimal feature set* and *feature-complete with more setup and a slight performance cost*.
+The six configurations form a spectrum, and the right choice is a trade-off between *quick and easy with a minimal feature set* and *feature-complete with more setup and a slight performance cost*.
 
 | Backend | What it does | Setup |
 |---|---|---|
 | **Analytical IK** | Closed-form IK in pure Python for UR, Stäubli, ABB, etc. In-process, fast, no collision checking. | None |
+| **PyRoKI** | Differentiable numerical IK for arbitrary and redundant robots, with approximate collision avoidance and fast warm starts. | Pinned Git revision above; Python ≥ 3.10 |
 | **Analytical IK + PyBullet** | Analytical IK with PyBullet collision checking. | `uv pip install pybullet` |
 | **PyBullet** | Numerical IK, collision checking, and motion planning, all in-process. | `uv pip install pybullet` |
 | **ROS 1 + MoveIt 1** | Full motion planning over ROS bridge (legacy). | Docker or local ROS |
@@ -404,8 +425,9 @@ The five backends form a spectrum, and the right choice is a trade-off between *
 
 How to think about picking one:
 
-- **Just need IK?** Analytical. It drops in, it works, it needs nothing.
-- **Need IK with collision checking, but no Docker?** Analytical + PyBullet, or full PyBullet.
+- **Just need IK on a supported six-axis arm?** Analytical. It drops in, it works, it needs nothing.
+- **Need numerical IK for a redundant or custom robot, or fast repeated warm-start solves?** PyRoKI.
+- **Need IK with collision checking, but no Docker?** PyRoKI, Analytical + PyBullet, or full PyBullet.
 - **Need full motion planning, free-space, cartesian, collision avoidance, configurable algorithms?** ROS + MoveIt. Most feature-complete, at the price of a more involved setup and a small performance penalty from the network round-trips.
 
 For a great many real applications, straightforward pick-and-place, where analytical IK is enough, you never need to leave the simplest backend.
@@ -444,6 +466,66 @@ with PyBulletClient("gui") as client:
 
 Notice the shape is identical to the analytical examples: load a cell, make a planner, call `inverse_kinematics` and `forward_kinematics`. Only the planner changed, and the cell now loads with geometry because collision checking needs meshes. Adding the floor is as simple as inserting a rigid body into the cell; from then on every solve respects it.
 
+### Differentiable collision-aware IK with PyRoKI
+
+PyRoKI also runs in-process, but solves IK as a differentiable optimization
+problem. This makes it useful for robots without an analytical solver and for
+continuous design or servo loops. Collision constraints are enabled by
+default. Robot meshes are approximated by fitted capsules and stationary world
+geometry by boxes, which keeps the objective differentiable and quick to
+evaluate. Use PyBullet or MoveIt to validate safety-critical results against
+higher-fidelity collision geometry.
+
+Example `05b_pyroki_collision_aware_ik.py` places a box directly at the elbow
+of a seven-axis Panda while preserving the arm's original end-effector pose.
+The starting state collides; the redundant arm can change posture to satisfy
+both the pose target and the collision constraints:
+
+```python
+from compas.datastructures import Mesh
+from compas.geometry import Box
+from compas_fab.backends import CollisionCheckError, PyRokiPlanner
+from compas_fab.robots import FrameTarget, RigidBody, RigidBodyState
+from compas_fab.robots import RobotCellLibrary, TargetMode
+
+robot_cell, state = RobotCellLibrary.panda(load_geometry=True)
+state.robot_configuration.joint_values = [
+    0.0, -0.785, 0.0, -2.356, 0.0, 1.571, 0.785, 0.02,
+]
+target_frame = robot_cell.robot_model.forward_kinematics(
+    state.robot_configuration,
+    robot_cell.get_end_effector_link_name(),
+)
+obstacle_frame = robot_cell.robot_model.forward_kinematics(
+    state.robot_configuration,
+    "panda_link4",
+)
+robot_cell.rigid_body_models["obstacle"] = RigidBody.from_mesh(Mesh.from_shape(Box(0.12)))
+state.rigid_body_states["obstacle"] = RigidBodyState(obstacle_frame)
+
+planner = PyRokiPlanner()
+planner.set_robot_cell(robot_cell)
+
+try:
+    planner.check_collision(state, options={"full_report": True})
+except CollisionCheckError as error:
+    print("Starting collisions:", error.collision_pairs)
+
+configuration = planner.inverse_kinematics(
+    FrameTarget(target_frame, TargetMode.ROBOT),
+    state,
+    options={"max_iterations": 200},
+)
+state.robot_configuration = state.robot_configuration.merged(configuration)
+planner.check_collision(state)  # no exception: the result is collision-free
+```
+
+PyRoKI currently produces one IK solution per starting configuration and does
+not plan complete free-space or Cartesian trajectories. Reuse one planner and
+merge every solution into the next state to benefit from its compiled-problem
+cache. The complete example repeats the solve and prints both timings, making
+the compilation cost and inexpensive warm solve visible.
+
 ### Cartesian and free-space motion planning
 
 Beyond single IK poses, the capable backends plan whole motions. The two kinds:
@@ -465,7 +547,7 @@ The key API difference with MoveIt is direction: MoveIt owns the robot descripti
 
 ### Adding a backend is not hard
 
-Because the architecture splits each capability into small pieces, extending COMPAS FAB with a new backend is approachable. You create a small client class for the connection and small feature classes for each capability: for instance, support inverse kinematics by inheriting the IK base class and attaching it to your client. This is documented deliberately, because it is very useful, and contributions are explicitly welcome (including AI-assisted ones, see Chapter 8). Backends discussed as possible future additions include direct OMPL integration (without going through ROS) and very fast IK libraries that could serve as a foundation for other features.
+Because the architecture splits each capability into small pieces, extending COMPAS FAB with a new backend is approachable. You create a small client class for the connection and small feature classes for each capability: for instance, support inverse kinematics by inheriting the IK base class and attaching it to your client. PyRoKI follows exactly this structure, with separate backend-feature files for setting the cell, setting its state, solving IK, and checking collisions. This is documented deliberately, because it is very useful, and contributions are explicitly welcome (including AI-assisted ones, see Chapter 8). Direct OMPL integration without ROS remains one possible future addition.
 
 > **Cross-reference.** Each backend has its own quick-start page, and there is a dedicated "Choosing a backend" guide: https://compas.dev/compas_fab/latest/backends/. The backend architecture for extenders is at https://compas.dev/compas_fab/latest/developer/architecture/.
 
@@ -566,6 +648,7 @@ The repository's `examples/` folder is a deliberate ramp: standalone Python firs
 | 03 | `03_forward_kinematics.py` | FK: joint values → `tool0` frame, closed-form. | Analytical |
 | 04 | `04_inverse_kinematics.py` | IK: a target frame → all closed-form solutions. | Analytical |
 | 05 | `05_collision_aware_ik.py` | Collision-aware IK avoiding a floor, verified with FK. | PyBullet |
+| 05b | `05b_pyroki_collision_aware_ik.py` | Differentiable IK moves a redundant Panda posture out of collision while preserving its end-effector pose. | PyRoKI |
 
 **Grasshopper**
 
@@ -579,7 +662,7 @@ The repository's `examples/` folder is a deliberate ramp: standalone Python firs
 | 10 | `10_kitchen_sink.ghx` | End-to-end: FK, IK, Cartesian motion, and action chains, full ROS/MoveIt. | ROS / MoveIt |
 | 11 | `11_install_optionals.ghx` | Install the optional PyBullet backend for Rhino/Grasshopper. | none |
 
-A natural learning path: run `01`–`05` standalone to internalize the data model and kinematics, then move to Grasshopper `06`–`08` to see the same concepts interactively, and finally `09`–`10` once you have a MoveIt backend available.
+A natural learning path: run `01`–`05b` standalone to internalize the data model and kinematics, then move to Grasshopper `06`–`08` to see the same concepts interactively, and finally `09`–`10` once you have a MoveIt backend available.
 
 ---
 

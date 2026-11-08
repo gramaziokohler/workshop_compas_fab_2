@@ -12,7 +12,7 @@ We will install `compas_fab` in Rhino and also in a standalone Python environmen
 
 ### Rhino 8
 
-1. Open Rhino 8, then open the `Package Manager` (type `PackageManager` in the command line), and search for `compas_fab`, install version `2.0.1`.
+1. Open Rhino 8, then open the `Package Manager` (type `PackageManager` in the command line), and search for `compas_fab`, install version `2.1.0`.
 2. Restart Rhino.
 
 ### Standalone
@@ -54,7 +54,7 @@ source .venv/bin/activate
 
 Then, install the package via pip:
 ```bash
-uv pip install compas_fab~=2.0
+uv pip install compas_fab~=2.1
 ```
 
 Finally, test the installation by running the [`01_hello_world.py`](./examples/01_hello_world.py) script from the `examples` folder.

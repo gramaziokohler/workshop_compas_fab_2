@@ -17,7 +17,7 @@ Code is shown as excerpts with explanation rather than full listings. The comple
 - **COMPAS FAB source:** https://github.com/compas-dev/compas_fab/
 - **COMPAS framework:** https://compas.dev/
 
-A note on versions: this material reflects COMPAS FAB 2.0 (specifically 2.0.1, the launch release). COMPAS FAB is the oldest COMPAS extension, roughly eight years old, but 2.0 is a ground-up rework of the data model and planning API. Things you may remember from earlier versions are likely to have changed, and in most cases that is a simplification.
+A note on versions: this material reflects COMPAS FAB 2.0 (it launched with 2.0.1 and has been updated for 2.1, which fixed tool mounting and the analytical solvers' flange orientation; see below). COMPAS FAB is the oldest COMPAS extension, roughly eight years old, but 2.0 is a ground-up rework of the data model and planning API. Things you may remember from earlier versions are likely to have changed, and in most cases that is a simplification.
 
 ---
 
@@ -115,7 +115,7 @@ This chapter collects the installation path and the problems that came up during
 ### Rhino 8
 
 1. Open Rhino 8 and open the Package Manager (type `PackageManager` at the command line).
-2. Search for `compas_fab` and install version `2.0.1`.
+2. Search for `compas_fab` and install version `2.1.0`.
 3. Restart Rhino.
 
 In the repository, example `00_install.ghx` is just a thin wrapper around the same step, using Rhino's `# r:` requirement syntax (`# r: compas_fab>=2`) so the install happens in an isolated environment rather than polluting your other scripts. Open it, give it a moment, and you should see the installed version reported. Every Grasshopper component is similarly transparent: select any component and you can read the Python code that does exactly what the component does.
@@ -143,7 +143,7 @@ On Windows:
 ```bash
 uv venv --python 3.12
 .venv\Scripts\activate
-uv pip install compas_fab~=2.0
+uv pip install compas_fab~=2.1
 ```
 
 On Mac:
@@ -151,7 +151,7 @@ On Mac:
 ```bash
 uv venv --python 3.12
 source .venv/bin/activate
-uv pip install compas_fab~=2.0
+uv pip install compas_fab~=2.1
 ```
 
 Verify with the hello-world script (Chapter 4). In VS Code, make sure you select the new `.venv` interpreter: click the Python version in the bottom-left corner and pick the one from `.venv`, before pressing Run.
